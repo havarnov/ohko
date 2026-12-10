@@ -9,6 +9,11 @@ public class HeroBot(Hero hero) : IEntity
 
     public void Update(GameTime gameTime)
     {
+        if (hero.IsKnockedOut || hero.Face.IsKnockedOut)
+        {
+            return;
+        }
+
         _sinceLastAction += gameTime.ElapsedGameTime;
         if (_sinceLastAction.TotalMilliseconds < 200)
         {

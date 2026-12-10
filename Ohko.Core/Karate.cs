@@ -9,6 +9,16 @@ public class Karate(World world) : Hero(world)
     protected override string AsepriteFile => "karate";
     protected override string AsepriteConfigFile => "karate.json";
     protected override string GetIdleAnimation() => "kIdle";
+    protected override string HitAnimation => "kHit";
+    protected override string KnockedOutAnimation => "kFly";
+    protected override string KnockedOutRestAnimation => "kLay";
+
+    protected override int GetAttackDamage(string animation) => animation switch
+    {
+        "kPunchA_hit" => 10,
+        "kKickA_hit" => 20,
+        _ => 10,
+    };
 
     protected override Dictionary<string, string?> AutomaticContinuations => new()
     {
@@ -19,6 +29,9 @@ public class Karate(World world) : Hero(world)
         { "kBack", null },
         { "kDodgeCharge", "kDodgeEndToIdle" },
         { "kDodgeEndToIdle", null },
+        { "kHit", null },
+        { "kFly", "kLay" },
+        { "kLay", null },
     };
 
     protected override List<ComboConfig> ComboConfigs =>

@@ -20,6 +20,8 @@ public class OhkoGame : Game
     private LevelManager _levelManager = null!;
     private Camera camera = null!;
     private World _physicsWorld = null!;
+    private Hud _hud = null!;
+    private KoScreen _koScreen = null!;
 
     public OhkoGame(bool isFullScreen)
     {
@@ -61,8 +63,8 @@ public class OhkoGame : Game
         _hero.Face = _opponent;
         _opponent.Face = _hero;
 
-        _hero.Face = _opponent;
-        _opponent.Face = _hero;
+        _hud = new Hud(_hero, _opponent);
+        _koScreen = new KoScreen(_hero, _opponent);
 
         base.Initialize();
 
@@ -79,9 +81,18 @@ public class OhkoGame : Game
                               _levelManager.Level.Size.X / 2f,
                               _levelManager.Level.Size.Y - (unscaledYOffset / camera.Zoom) - 20);
 
-        _hero.Position = _levelManager.Level.Position.ToVector2()
-                         + new Vector2(_levelManager.Level.Size.X / 2f, _levelManager.Level.Size.Y / 2f);
-        _opponent.Position = _hero.Position + new Vector2(40, 0);
+        StartRound();
+    }
+
+    private void StartRound()
+    {
+        var heroStart = _levelManager.Level.Position.ToVector2()
+                        + new Vector2(_levelManager.Level.Size.X / 2f, _levelManager.Level.Size.Y / 2f);
+        _hero.Reset(heroStart);
+        _opponent.Reset(heroStart + new Vector2(40, 0));
+        _controlPad.Reset();
+        _hud.Reset();
+        _koScreen.Reset();
     }
 
     protected override void LoadContent()
@@ -89,15 +100,34 @@ public class OhkoGame : Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _controlPad.LoadContent(Content, GraphicsDevice);
         _entityManager.LoadContent(Content, GraphicsDevice);
+        _hud.LoadContent(GraphicsDevice);
     }
 
     protected override void Update(GameTime gameTime)
     {
-        _physicsWorld.Step((float)gameTime.ElapsedGameTime.TotalSeconds);
-        _controlPad.Update(_gameBounds);
-        _entityManager.Update(gameTime);
+        _koScreen.Update(gameTime);
 
-        UpdateCamera(gameTime);
+        if (_koScreen.RestartRequested)
+        {
+            StartRound();
+        }
+
+        if (!_koScreen.IsFrozen)
+        {
+            _physicsWorld.Step((float)gameTime.ElapsedGameTime.TotalSeconds);
+
+            // Player input only counts while the round is live.
+            if (_koScreen.Phase == KoScreen.MatchPhase.Fighting)
+            {
+                _controlPad.Update(_gameBounds);
+            }
+
+            _entityManager.Update(gameTime);
+
+            UpdateCamera(gameTime);
+        }
+
+        _hud.Update(gameTime);
 
         base.Update(gameTime);
     }
@@ -132,6 +162,11 @@ public class OhkoGame : Game
 
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
         _controlPad.Draw(_spriteBatch);
+        _spriteBatch.End();
+
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        _hud.Draw(_spriteBatch, GraphicsDevice.Viewport);
+        _koScreen.Draw(_spriteBatch, _hud.Pixel, GraphicsDevice.Viewport);
         _spriteBatch.End();
 
         base.Draw(gameTime);

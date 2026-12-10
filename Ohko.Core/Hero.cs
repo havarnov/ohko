@@ -71,10 +71,19 @@ public abstract class Hero : IEntity
             }
 
             field = value;
+            _attackId++;
 
+            var animationName = value;
             var currentAnimation = _animations[field];
             currentAnimation.AnimatedSprite.OnFrameBegin += _ =>
             {
+                // Frames without collision boxes (e.g. hit/KO frames) keep the previous body shape,
+                // so the hero doesn't fall through the floor.
+                if (!currentAnimation.CurrentFrame.Any(c => c is CollisionBoxConfig))
+                {
+                    return;
+                }
+
                 foreach (var fixture in Body.FixtureList.ToArray())
                 {
                     Body.Remove(fixture);
@@ -114,6 +123,12 @@ public abstract class Hero : IEntity
                 {
                     if (currentAnimation.AnimatedSprite.CurrentFrame.FrameIndex == end)
                     {
+                        if (IsKnockedOut && animationName == KnockedOutRestAnimation)
+                        {
+                            currentAnimation.AnimatedSprite.Pause();
+                            return;
+                        }
+
                         CurrentAnimation = currentAnimation.AutomaticContinuation ?? GetIdleAnimation();
                     }
                 };
@@ -127,6 +142,31 @@ public abstract class Hero : IEntity
     protected abstract string GetIdleAnimation();
     protected abstract Dictionary<string, string?> AutomaticContinuations { get; }
     protected abstract List<ComboConfig> ComboConfigs { get; }
+
+    /// <summary>Animation played when taking a non-lethal hit. Input is ignored while it plays.</summary>
+    protected abstract string HitAnimation { get; }
+
+    /// <summary>Animation played when knocked out.</summary>
+    protected abstract string KnockedOutAnimation { get; }
+
+    /// <summary>Animation the knocked out hero ends up in (held on its last frame).</summary>
+    protected abstract string KnockedOutRestAnimation { get; }
+
+    /// <summary>Damage dealt by a single attack animation when its hit box connects.</summary>
+    protected abstract int GetAttackDamage(string animation);
+
+    public virtual int MaxHealth => 100;
+
+    public int Health { get; private set; }
+
+    public bool IsKnockedOut => Health <= 0;
+
+    public event Action<Hero>? KnockedOut;
+
+    // Incremented every time an animation starts, so one attack only deals damage once
+    // even though its hit box overlaps the opponent for several frames.
+    private int _attackId;
+    private int? _lastDamagingAttackId;
     public Hero Face { get; set; } = null!;
 
     public bool _isFacingLeft
@@ -237,6 +277,18 @@ public abstract class Hero : IEntity
             };
         }
 
+        Reset(Position);
+    }
+
+    public void Reset(Vector2 position)
+    {
+        Health = MaxHealth;
+        _comboQueue.Clear();
+        _knockbackVector = null;
+        _knockbackTimeRemaining = TimeSpan.Zero;
+        _lastDamagingAttackId = null;
+        Position = position;
+        Body.LinearVelocity = Vector2.Zero.Into();
         CurrentAnimation = GetIdleAnimation();
     }
 
@@ -244,12 +296,15 @@ public abstract class Hero : IEntity
 
     public void Update(GameTime gameTime)
     {
-        if (_comboQueue.TryDequeue(out var combo))
+        if (_comboQueue.TryDequeue(out var combo) && !IsKnockedOut && CurrentAnimation != HitAnimation)
         {
             Apply(combo);
         }
 
-        Face.Hit(GetHitBoxes());
+        if (!IsKnockedOut)
+        {
+            Face.Hit(_attackId, GetAttackDamage(CurrentAnimation), GetHitBoxes());
+        }
 
         lockOrientation = false;
         Velocity = Vector2.Zero;
@@ -327,8 +382,13 @@ public abstract class Hero : IEntity
      private Vector2? _knockbackVector = null;
      private TimeSpan _knockbackTimeRemaining = TimeSpan.Zero;
 
-     private void Hit(List<HitBoxConfig> hitBoxes)
+     private void Hit(int attackId, int damage, List<HitBoxConfig> hitBoxes)
      {
+         if (IsKnockedOut)
+         {
+             return;
+         }
+
          Vector2? newKnockbackVector = null;
          foreach (var hitBox in hitBoxes)
          {
@@ -369,6 +429,28 @@ public abstract class Hero : IEntity
              // 60fps == 0.06 fpms == 16.67 mspf
              _knockbackTimeRemaining = TimeSpan.FromMilliseconds(3 * 16.67);
              _knockbackVector = newKnockbackVector;
+
+             if (_lastDamagingAttackId != attackId)
+             {
+                 _lastDamagingAttackId = attackId;
+                 TakeDamage(damage);
+             }
+         }
+     }
+
+     private void TakeDamage(int damage)
+     {
+         Health = Math.Max(0, Health - damage);
+         _comboQueue.Clear();
+
+         if (IsKnockedOut)
+         {
+             CurrentAnimation = KnockedOutAnimation;
+             KnockedOut?.Invoke(this);
+         }
+         else
+         {
+             CurrentAnimation = HitAnimation;
          }
      }
 

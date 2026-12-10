@@ -135,6 +135,21 @@ public class ControlPad(Hero hero)
         leftButtonPressed = mouseState.LeftButton == ButtonState.Pressed;
     }
 
+    /// <summary>Drops any combo in progress, e.g. when the round ends mid-swipe.</summary>
+    public void Reset()
+    {
+        started = false;
+        combo.Clear();
+        leftButtonPressed = Mouse.GetState().LeftButton == ButtonState.Pressed;
+        foreach (var button in _buttons)
+        {
+            if (button is not null)
+            {
+                button.IsEnabled = false;
+            }
+        }
+    }
+
     public void Draw(SpriteBatch spriteBatch)
     {
         foreach (var button in _buttons)
