@@ -271,6 +271,12 @@ public class ControlPad(Hero hero)
     {
         foreach (var button in _buttons)
         {
+            // Buttons are laid out on the first Update (e.g. not yet while the splash is up).
+            if (button is null)
+            {
+                continue;
+            }
+
             var sourceRec = !button.IsEnabled
                 ? new Rectangle(
                     new Point(32, 32),

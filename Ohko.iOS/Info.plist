@@ -4,10 +4,8 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>Game.iOS</string>
-	<key>CFBundleIconFiles</key>
-	<array>
-		<string>GameThumbnail.png</string>
-	</array>
+	<key>XSAppIconAssets</key>
+	<string>Assets.xcassets/AppIcon.appiconset</string>
 	<key>CFBundleIdentifier</key>
 	<string>havarnov.playground.game</string>
 	<key>MinimumOSVersion</key>

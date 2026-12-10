@@ -22,6 +22,8 @@ public class OhkoGame : Game
     private World _physicsWorld = null!;
     private Hud _hud = null!;
     private KoScreen _koScreen = null!;
+    private readonly Logo _logo = new();
+    private SplashScreen _splash = null!;
     private HeroBot _bot = null!;
 
     // Personas for the current match; see HeroRoster.
@@ -73,7 +75,8 @@ public class OhkoGame : Game
         _opponent.Face = _hero;
 
         _hud = new Hud(_hero, _opponent);
-        _koScreen = new KoScreen(_hero, _opponent);
+        _koScreen = new KoScreen(_hero, _opponent, _logo);
+        _splash = new SplashScreen(_logo);
 
         base.Initialize();
 
@@ -91,6 +94,7 @@ public class OhkoGame : Game
                               _levelManager.Level.Size.Y - (unscaledYOffset / camera.Zoom) - 20);
 
         StartRound();
+        _splash.Show();
     }
 
     private void StartRound()
@@ -102,6 +106,7 @@ public class OhkoGame : Game
         _opponent.FaceOpponent();
 
         camera.Position = new Vector2(_levelManager.CenterX, camera.Position.Y);
+        camera.Update();
 
         _bot.Reset();
         _controlPad.Reset();
@@ -123,10 +128,18 @@ public class OhkoGame : Game
         _controlPad.LoadContent(Content, GraphicsDevice);
         _entityManager.LoadContent(Content, GraphicsDevice);
         _hud.LoadContent(GraphicsDevice);
+        _logo.LoadContent(Content);
     }
 
     protected override void Update(GameTime gameTime)
     {
+        _splash.Update(gameTime);
+        if (_splash.IsBlocking)
+        {
+            base.Update(gameTime);
+            return;
+        }
+
         _koScreen.Update(gameTime);
 
         if (_koScreen.RestartRequested)
@@ -189,6 +202,7 @@ public class OhkoGame : Game
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
         _hud.Draw(_spriteBatch, GraphicsDevice.Viewport);
         _koScreen.Draw(_spriteBatch, _hud.Pixel, GraphicsDevice.Viewport);
+        _splash.Draw(_spriteBatch, _hud.Pixel, GraphicsDevice.Viewport);
         _spriteBatch.End();
 
         base.Draw(gameTime);

@@ -21,3 +21,15 @@
 /build:karate.aseprite
 /build:tiles.aseprite
 /build:world.aseprite
+
+#begin ohko-wordmark.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:MakeSquare=False
+/processorParam:TextureFormat=Color
+/build:ohko-wordmark.png
+/build:ohko-wordmark-stacked.png

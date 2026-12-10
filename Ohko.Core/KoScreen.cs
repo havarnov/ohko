@@ -1,17 +1,15 @@
 using System;
-using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
-using Microsoft.Xna.Framework.Input.Touch;
 
 namespace Ohko.Core;
 
 /// <summary>
-/// Drives the end of a round: a short freeze with a big "K.O." when someone goes down,
-/// then the KO'd fighter's fall plays out, then a finish screen that waits for a tap to restart.
+/// Drives the end of a round: a short freeze with the "OH, KO" logo slamming in when someone
+/// goes down, then the KO'd fighter's fall plays out, then a finish screen that waits for a tap
+/// to restart.
 /// </summary>
-public class KoScreen(Hero player, Hero opponent)
+public class KoScreen(Hero player, Hero opponent, Logo logo)
 {
     public enum MatchPhase
     {
@@ -24,12 +22,7 @@ public class KoScreen(Hero player, Hero opponent)
     private static readonly TimeSpan KnockOutDuration = TimeSpan.FromMilliseconds(2000);
 
     private TimeSpan _phaseTime = TimeSpan.Zero;
-    private bool _pressSeen;
-    private bool _mouseWasPressed;
-    private bool _keyWasPressed;
-
-    /// <summary>Keys that also "tap to play again" on desktop: Enter, Space, or the pad's center key.</summary>
-    private static readonly Keys[] RestartKeys = [Keys.Enter, Keys.Space, Keys.NumPad5, Keys.S];
+    private readonly TapInput _tap = new();
 
     public MatchPhase Phase { get; private set; } = MatchPhase.Fighting;
 
@@ -43,7 +36,7 @@ public class KoScreen(Hero player, Hero opponent)
     {
         Phase = MatchPhase.Fighting;
         _phaseTime = TimeSpan.Zero;
-        _pressSeen = false;
+        _tap.Disarm();
         RestartRequested = false;
     }
 
@@ -59,8 +52,6 @@ public class KoScreen(Hero player, Hero opponent)
 
         if (Phase == MatchPhase.Fighting)
         {
-            _mouseWasPressed = Mouse.GetState().LeftButton == ButtonState.Pressed;
-            _keyWasPressed = IsRestartKeyDown();
             return;
         }
 
@@ -70,45 +61,10 @@ public class KoScreen(Hero player, Hero opponent)
         {
             Phase = MatchPhase.Finished;
             _phaseTime = TimeSpan.Zero;
-            _pressSeen = false;
+            _tap.Arm();
         }
 
-        UpdateInput();
-    }
-
-    private void UpdateInput()
-    {
-        var mousePressed = Mouse.GetState().LeftButton == ButtonState.Pressed;
-        var touches = TouchPanel.GetState();
-        var touchPressed = touches.Any(t => t.State is TouchLocationState.Pressed or TouchLocationState.Moved);
-        var touchReleased = touches.Any(t => t.State == TouchLocationState.Released);
-        var mouseReleased = _mouseWasPressed && !mousePressed;
-        _mouseWasPressed = mousePressed;
-        var keyPressed = IsRestartKeyDown();
-        var keyReleased = _keyWasPressed && !keyPressed;
-        _keyWasPressed = keyPressed;
-
-        if (Phase != MatchPhase.Finished)
-        {
-            return;
-        }
-
-        // Only react to a press that started on the finish screen, so a swipe that was
-        // in progress when the KO landed doesn't skip it.
-        if ((mousePressed && !mouseReleased) || touchPressed || keyPressed)
-        {
-            _pressSeen = true;
-        }
-        else if (_pressSeen && (mouseReleased || touchReleased || keyReleased))
-        {
-            RestartRequested = true;
-        }
-    }
-
-    private static bool IsRestartKeyDown()
-    {
-        var keyboard = Keyboard.GetState();
-        return RestartKeys.Any(keyboard.IsKeyDown);
+        RestartRequested = _tap.Update();
     }
 
     public void Draw(SpriteBatch spriteBatch, Texture2D pixel, Viewport viewport)
@@ -124,16 +80,16 @@ public class KoScreen(Hero player, Hero opponent)
 
         if (Phase == MatchPhase.KnockOut)
         {
-            // "K.O." pops in large and settles to its final size.
+            // The logo slams in large and settles to its final size.
             var t = (float)Math.Min(1.0, _phaseTime.TotalMilliseconds / 150.0);
-            var scale = Math.Max(2, (int)Math.Round(unit * MathHelper.Lerp(3.2f, 2.2f, t)));
+            var finalScale = logo.ScaleToFit(viewport.Width * 0.8f);
+            var scale = Math.Max(1, (int)Math.Round(finalScale * MathHelper.Lerp(1.6f, 1f, t)));
             if (IsFrozen)
             {
                 spriteBatch.Draw(pixel, viewport.Bounds, Color.White * (0.25f * (1f - t)));
             }
 
-            var height = PixelFont.GlyphHeight * scale;
-            PixelFont.DrawCentered(spriteBatch, pixel, "K.O.", centerX, centerY - height / 2f, scale, new Color(239, 68, 68));
+            logo.DrawCentered(spriteBatch, new Vector2(centerX, centerY), scale);
             return;
         }
 
@@ -151,7 +107,9 @@ public class KoScreen(Hero player, Hero opponent)
         var titleScale = Math.Max(2, (int)Math.Round(unit * 1.2f));
         var promptScale = Math.Max(1, (int)Math.Round(unit * 0.55f));
 
-        PixelFont.DrawCentered(spriteBatch, pixel, "K.O.", centerX, centerY - titleScale * 12, titleScale, Color.White * 0.5f * fadeIn);
+        // The logo stays on, moved up and shrunk to make room for the result.
+        var logoScale = logo.ScaleToFit(viewport.Width * 0.6f);
+        logo.DrawCentered(spriteBatch, new Vector2(centerX, centerY - titleScale * 3 - logo.Size(logoScale).Y / 2f), logoScale);
         PixelFont.DrawCentered(spriteBatch, pixel, title, centerX, centerY, titleScale, color * fadeIn);
 
         var winner = player.IsKnockedOut ? opponent : player;
