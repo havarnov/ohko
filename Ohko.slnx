@@ -1,0 +1,12 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Ohko.Core/Ohko.Core.csproj" />
+  <Project Path="Ohko.Desktop/Ohko.Desktop.csproj" />
+  <Project Path="Ohko.Editor/Ohko.Editor.csproj" />
+  <Project Path="Ohko.iOS/Ohko.iOS.csproj" />
+  <Project Path="Ohko.Web/Ohko.Web.csproj" />
+</Solution>

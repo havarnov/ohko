@@ -24,7 +24,7 @@
   </Target>
 
   <ItemGroup>
-    <Content Include="./ohko.ldtk" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="./ohko.ldtk" Link="Content/ohko.ldtk" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Content/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

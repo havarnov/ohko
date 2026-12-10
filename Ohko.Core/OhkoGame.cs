@@ -74,7 +74,9 @@ public class OhkoGame : Game
 
     protected override void Initialize()
     {
-        var worldFile = LDtkFile.FromFile("ohko.ldtk");
+        // Shipped next to the built content on every platform; in the browser only files under
+        // Content/ are staged into the virtual file system.
+        var worldFile = LDtkFile.FromFile(System.IO.Path.Combine(Content.RootDirectory, "ohko.ldtk"));
 
         _physicsWorld = new World()
         {
@@ -174,7 +176,7 @@ public class OhkoGame : Game
             // Player input only counts while the round is live.
             if (_koScreen.Phase == KoScreen.MatchPhase.Fighting)
             {
-                _controlPad.Update(_gameBounds, gameTime, BottomMarginPixels());
+                _controlPad.Update(ScreenSize, gameTime, BottomMarginPixels());
             }
 
             _entityManager.Update(gameTime);
@@ -187,6 +189,12 @@ public class OhkoGame : Game
         base.Update(gameTime);
     }
 
+    /// <summary>
+    /// Actual size of the screen in pixels. Not the requested window size: in the browser the
+    /// canvas decides the back buffer size.
+    /// </summary>
+    private Point ScreenSize => new(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
+
     private int BottomMarginPixels()
     {
         var fraction = BottomSafeAreaFraction?.Invoke() ?? 0f;
@@ -195,7 +203,7 @@ public class OhkoGame : Game
             return 0;
         }
 
-        return (int)Math.Ceiling((fraction + ExtraBottomMargin) * _gameBounds.Y);
+        return (int)Math.Ceiling((fraction + ExtraBottomMargin) * ScreenSize.Y);
     }
 
     public void UpdateCamera(GameTime gameTime)

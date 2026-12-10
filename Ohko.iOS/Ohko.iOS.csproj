@@ -14,6 +14,11 @@
     <CodesignProvision>iOS Team Provisioning Profile: havarnov.playground.game</CodesignProvision>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!-- Since 3.8.7 the default `**/*.mgcb` search also finds copies under bin/; use the explicit reference below. -->
+    <EnableMGCBItems>false</EnableMGCBItems>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="MonoGame.Content.Builder.Task" />
     <PackageReference Include="MonoGame.Framework.iOS" />
@@ -24,10 +29,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="../Ohko.Core/Content/**/*">
-      <Link>Content\%(RecursiveDir)%(Filename)%(Extension)</Link>
-    </Content>
-    <Content Include="../Ohko.Core/ohko.ldtk" Link="ohko.ldtk" />
+    <!-- Built for iOS by MonoGame.Content.Builder.Task and bundled as Content/*.xnb. -->
+    <MonoGameContentReference Include="../Ohko.Core/Content/Content.mgcb" Link="Content/Content.mgcb" />
+
+    <!-- Raw files the game reads directly (File.ReadAllText / LDtkFile.FromFile). -->
+    <Content Include="../Ohko.Core/Content/karate.json" Link="Content/karate.json" />
+    <Content Include="../Ohko.Core/ohko.ldtk" Link="Content/ohko.ldtk" />
   </ItemGroup>
 
   <Target Name="RestoreDotnetTools" BeforeTargets="CollectPackageReferences">

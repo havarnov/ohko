@@ -5,3 +5,6 @@ obj/
 *.DotSettings.user
 
 *.DS_Store
+
+# Built content copied in by MonoGame.Content.Builder.Task for the web build.
+Ohko.Web/wwwroot/Content/

@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!-- Browser (WebAssembly + WebGL2) build, based on MonoGame's `mgweb` template (3.8.7). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <WasmBuildNative>true</WasmBuildNative>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Ohko.Web</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.Native" />
+    <PackageReference Include="MonoGame.Runtime.Browser.WebGL2" />
+    <PackageReference Include="MonoGame.Content.Builder.Task" />
+    <!-- LDtkMonogame depends on MonoGame.Framework.DesktopGL; the browser uses MonoGame.Framework.Native instead. -->
+    <PackageReference Include="MonoGame.Framework.DesktopGL" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ohko.Core\Ohko.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Built for WebGL2 and copied to wwwroot/Content by MonoGame.Content.Builder.Task. -->
+    <MonoGameContentReference Include="../Ohko.Core/Content/Content.mgcb" Link="Content/Content.mgcb" />
+
+    <!-- Raw files the game reads directly (File.ReadAllText / LDtkFile.FromFile). -->
+    <OhkoRawWebContent Include="../Ohko.Core/Content/karate.json;../Ohko.Core/ohko.ldtk" />
+  </ItemGroup>
+
+  <!-- Only static web assets under Content/ are staged into the browser's virtual file system, and
+       linked files aren't served correctly as static web assets. So hand the raw files to the content
+       builder, which copies them into wwwroot/Content next to the built .xnb files. -->
+  <Target Name="AddRawWebContent" AfterTargets="RunContentBuilder" BeforeTargets="IncludeContent">
+    <ItemGroup>
+      <ExtraContent Include="@(OhkoRawWebContent->'%(FullPath)')" ContentDir="Content/" />
+    </ItemGroup>
+  </Target>
+
+</Project>

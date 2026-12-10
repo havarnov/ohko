@@ -19,7 +19,7 @@
     <Content Include="../Ohko.Core/Content/**/*">
       <Link>Content\%(RecursiveDir)%(Filename)%(Extension)</Link>
     </Content>
-    <Content Include="../Ohko.Core/ohko.ldtk" Link="ohko.ldtk" />
+    <Content Include="../Ohko.Core/ohko.ldtk" Link="Content/ohko.ldtk" />
   </ItemGroup>
 
 </Project>

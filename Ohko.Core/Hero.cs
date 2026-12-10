@@ -244,12 +244,9 @@ public abstract class Hero : IEntity
 
     public void LoadContent(ContentManager content, GraphicsDevice graphicsDevice)
     {
-        var model = JsonSerializer.Deserialize<AsepriteFrameConfigFileDeserializationModel>(
+        var model = JsonSerializer.Deserialize(
                         File.ReadAllText($"Content/{AsepriteConfigFile}"),
-                        new JsonSerializerOptions()
-                        {
-                            PropertyNameCaseInsensitive = true,
-                        })
+                        OhkoJsonContext.Default.AsepriteFrameConfigFileDeserializationModel)
                     ?? throw new InvalidOperationException();
 
         var file = content.Load<AsepriteFile>(AsepriteFile);
@@ -276,7 +273,7 @@ public abstract class Hero : IEntity
                     continue;
                 }
 
-                var userModelData = userModel.Value.Value.Deserialize<UserDataValue>();
+                var userModelData = userModel.Value.Value.Deserialize(OhkoJsonContext.Default.UserDataValue);
 
                 foreach (var frame in userModel.Frames?.Where(f => f.FrameIndex >= tag.From && f.FrameIndex <= tag.To) ?? [])
                 {

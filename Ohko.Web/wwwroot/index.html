@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>OH, KO</title>
+    <link rel="icon" type="image/png" href="./favicon.png">
+    <style>
+        /* Based on MonoGame's `mgweb` template page. The game is laid out for portrait screens,
+           so the canvas is a centered 1:2 box; the back buffer follows the canvas size. */
+        html,
+        body {
+            margin: 0;
+            min-width: 100%;
+            min-height: 100%;
+            background: #160c30;
+            overscroll-behavior: none;
+        }
+
+        #monogame-host {
+            position: fixed;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+        }
+
+        #canvas {
+            display: block;
+            width: min(100vw, 50dvh);
+            height: min(100dvh, 200vw);
+            border: 0;
+            background: #160c30;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #monogame-loading,
+        #monogame-error {
+            position: absolute;
+            z-index: 1;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            box-sizing: border-box;
+            padding: 2rem;
+            background: #160c30;
+            color: #f7f5f5;
+            font-family: system-ui, sans-serif;
+        }
+
+        #monogame-loading[hidden],
+        #monogame-error[hidden] {
+            display: none;
+        }
+
+        #monogame-loading {
+            pointer-events: none;
+        }
+
+        .startup-panel {
+            display: grid;
+            justify-items: center;
+            max-width: 24rem;
+            text-align: center;
+        }
+
+        .logo {
+            display: block;
+            width: min(18rem, calc(100vw - 4rem));
+            height: auto;
+            image-rendering: pixelated;
+        }
+
+        #monogame-loading-message,
+        #monogame-error-message {
+            margin: 1.5rem 0 0;
+            line-height: 1.5;
+        }
+
+        .loading-indicator {
+            width: min(100%, 16rem);
+            height: 0.25rem;
+            margin-top: 1rem;
+            overflow: hidden;
+            border-radius: 999px;
+            background: #3d3a45;
+        }
+
+        .loading-indicator::before {
+            display: block;
+            width: 40%;
+            height: 100%;
+            content: "";
+            border-radius: inherit;
+            background: #ff8a1f;
+            animation: loading 1.2s ease-in-out infinite;
+        }
+
+        #monogame-error {
+            background: #321d23;
+        }
+
+        #monogame-reload {
+            margin-top: 1.5rem;
+            padding: 0.6rem 1rem;
+            border: 0;
+            border-radius: 0.25rem;
+            background: #ff8a1f;
+            color: #160c30;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        @keyframes loading {
+            from { transform: translateX(-125%); }
+            to { transform: translateX(350%); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .loading-indicator::before {
+                animation: none;
+                transform: translateX(75%);
+            }
+        }
+    </style>
+</head>
+<body>
+    <main id="monogame-host">
+        <canvas id="canvas" aria-label="OH, KO game"></canvas>
+        <section id="monogame-loading" aria-label="Loading OH, KO">
+            <div class="startup-panel">
+                <img class="logo" src="./ohko-wordmark.png" alt="OH, KO">
+                <p id="monogame-loading-message" role="status" aria-live="polite">Loading...</p>
+                <div class="loading-indicator" aria-hidden="true"></div>
+            </div>
+        </section>
+        <section id="monogame-error" hidden role="alert">
+            <div class="startup-panel">
+                <img class="logo" src="./ohko-wordmark.png" alt="OH, KO">
+                <p id="monogame-error-message"></p>
+                <button id="monogame-reload" type="button">Reload page</button>
+            </div>
+        </section>
+    </main>
+    <noscript><p>OH, KO requires JavaScript.</p></noscript>
+    <script type="module">
+        const root = document.getElementById("monogame-host");
+        const canvas = document.getElementById("canvas");
+        const loadingScreen = document.getElementById("monogame-loading");
+        const loadingMessage = document.getElementById("monogame-loading-message");
+        const errorScreen = document.getElementById("monogame-error");
+        const errorMessage = document.getElementById("monogame-error-message");
+        const reloadButton = document.getElementById("monogame-reload");
+
+        reloadButton.addEventListener("click", () => globalThis.location.reload());
+
+        function showError(message) {
+            loadingScreen.remove();
+            errorMessage.textContent = message;
+            errorScreen.hidden = false;
+        }
+
+        try {
+            const { start } = await import("./_monogame/monogame-web-host.js");
+            start({
+                root,
+                canvas,
+                onStatus: ({ message }) => {
+                    loadingMessage.textContent = message;
+                },
+                onFirstFrame: () => {
+                    loadingScreen.remove();
+                },
+                onError: ({ stage, code, message }) => {
+                    showError(`${stage}: ${code} - ${message}`);
+                }
+            });
+        }
+        catch (error) {
+            showError(error instanceof Error ? error.message : "The game could not start.");
+        }
+    </script>
+</body>
+</html>
