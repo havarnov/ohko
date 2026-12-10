@@ -22,6 +22,14 @@ public class OhkoGame : Game
     private World _physicsWorld = null!;
     private Hud _hud = null!;
     private KoScreen _koScreen = null!;
+    private HeroBot _bot = null!;
+
+    // Personas for the current match; see HeroRoster.
+    private const string PlayerHero = "Karate";
+    private const string OpponentHero = "Karate";
+
+    /// <summary>Center-to-center distance between the fighters at the start of a round.</summary>
+    private const float SpawnDistance = 32f;
 
     public OhkoGame(bool isFullScreen)
     {
@@ -52,13 +60,14 @@ public class OhkoGame : Game
             Gravity = Vector2.Zero.Into(),
         };
 
-        _hero = new Karate(_physicsWorld);
+        _hero = HeroRoster.Create(PlayerHero, _physicsWorld);
         _entityManager.Add(_hero);
         _controlPad = new ControlPad(_hero);
 
-        _opponent = new Karate(_physicsWorld);
+        _opponent = HeroRoster.Create(OpponentHero, _physicsWorld);
         _entityManager.Add(_opponent);
-        _entityManager.Add(new HeroBot(_opponent));
+        _bot = new HeroBot(_opponent);
+        _entityManager.Add(_bot);
 
         _hero.Face = _opponent;
         _opponent.Face = _hero;
@@ -86,13 +95,26 @@ public class OhkoGame : Game
 
     private void StartRound()
     {
-        var heroStart = _levelManager.Level.Position.ToVector2()
-                        + new Vector2(_levelManager.Level.Size.X / 2f, _levelManager.Level.Size.Y / 2f);
-        _hero.Reset(heroStart);
-        _opponent.Reset(heroStart + new Vector2(40, 0));
+        // Stand both fighters on the floor, centered in the arena, facing each other.
+        _hero.Reset(SpawnPoint(_hero, -SpawnDistance / 2f));
+        _opponent.Reset(SpawnPoint(_opponent, SpawnDistance / 2f));
+        _hero.FaceOpponent();
+        _opponent.FaceOpponent();
+
+        camera.Position = new Vector2(_levelManager.CenterX, camera.Position.Y);
+
+        _bot.Reset();
         _controlPad.Reset();
         _hud.Reset();
         _koScreen.Reset();
+    }
+
+    private Vector2 SpawnPoint(Hero hero, float offsetFromCenter)
+    {
+        // Half a pixel above the floor so the collision box doesn't start inside it.
+        return new Vector2(
+            _levelManager.CenterX + offsetFromCenter,
+            _levelManager.FloorY - hero.FootOffset - 0.5f);
     }
 
     protected override void LoadContent()
@@ -119,7 +141,7 @@ public class OhkoGame : Game
             // Player input only counts while the round is live.
             if (_koScreen.Phase == KoScreen.MatchPhase.Fighting)
             {
-                _controlPad.Update(_gameBounds);
+                _controlPad.Update(_gameBounds, gameTime);
             }
 
             _entityManager.Update(gameTime);

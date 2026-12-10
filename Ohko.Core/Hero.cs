@@ -72,6 +72,11 @@ public abstract class Hero : IEntity
 
             field = value;
             _attackId++;
+            _animationElapsed = TimeSpan.Zero;
+            if (CurrentMove is not null && !CurrentMove.Animations.Contains(value))
+            {
+                CurrentMove = null;
+            }
 
             var animationName = value;
             var currentAnimation = _animations[field];
@@ -163,6 +168,64 @@ public abstract class Hero : IEntity
 
     public event Action<Hero>? KnockedOut;
 
+    /// <summary>Everything this hero can do, analysed from its frame data. Used by the AI.</summary>
+    public IReadOnlyList<MoveInfo> Moves { get; private set; } = [];
+
+    /// <summary>The move currently being performed, or null when idle, hit, etc.</summary>
+    public MoveInfo? CurrentMove { get; private set; }
+
+    /// <summary>Number of moves started; lets observers tell two uses of the same move apart.</summary>
+    public int MoveCount { get; private set; }
+
+    /// <summary>Time since <see cref="CurrentMove"/> started.</summary>
+    public TimeSpan MoveElapsed { get; private set; }
+
+    private TimeSpan _animationElapsed;
+
+    /// <summary>Horizontal span of the idle hurt box, relative to Position, facing right.</summary>
+    public (float Min, float Max) HurtExtent { get; private set; }
+
+    /// <summary>Distance from Position down to the bottom of the idle collision box.</summary>
+    public float FootOffset { get; private set; }
+
+    public bool IsIdle => CurrentAnimation == GetIdleAnimation();
+
+    /// <summary>True when a new combo would start right away.</summary>
+    public bool CanAct => !IsKnockedOut && IsIdle && _comboQueue.Count == 0;
+
+    public bool IsInHitStun => CurrentAnimation == HitAnimation;
+
+    /// <summary>True when the current frame has a hurt box, i.e. the hero can be hit right now.</summary>
+    public bool IsVulnerable => _animations[CurrentAnimation].Current<HurtBoxConfig>().Any();
+
+    /// <summary>Estimated time until the hero is back in idle and can act again.</summary>
+    public TimeSpan TimeUntilActionable
+    {
+        get
+        {
+            if (IsKnockedOut)
+            {
+                return TimeSpan.MaxValue;
+            }
+
+            if (IsIdle)
+            {
+                return TimeSpan.Zero;
+            }
+
+            var remaining = _animations[CurrentAnimation].Duration - _animationElapsed;
+            var visited = new HashSet<string> { CurrentAnimation };
+            for (var next = AutomaticContinuations.GetValueOrDefault(CurrentAnimation);
+                 next is not null && visited.Add(next);
+                 next = AutomaticContinuations.GetValueOrDefault(next))
+            {
+                remaining += _animations[next].Duration;
+            }
+
+            return remaining < TimeSpan.Zero ? TimeSpan.Zero : remaining;
+        }
+    }
+
     // Incremented every time an animation starts, so one attack only deals damage once
     // even though its hit box overlaps the opponent for several frames.
     private int _attackId;
@@ -195,6 +258,9 @@ public abstract class Hero : IEntity
         foreach (var tag in file.Tags)
         {
             var animatedSprite = spriteSheet.CreateAnimatedSprite(tag.Name);
+            var frames = Enumerable.Range(tag.From, tag.To - tag.From + 1)
+                .Select(i => (i, file.Frames[i].Duration))
+                .ToList();
             var frameConfigDict = new Dictionary<int, List<FrameConfig>>();
 
             var relevant =
@@ -274,14 +340,48 @@ public abstract class Hero : IEntity
                 FrameConfigs = frameConfigDict,
                 AutomaticContinuation = AutomaticContinuations.GetValueOrDefault(tag.Name),
                 Hero = this,
+                Frames = frames,
+                FrameSize = animatedSprite.CurrentFrame.TextureRegion.Bounds.Size,
             };
         }
+
+        AnalyseFrameData();
 
         Reset(Position);
     }
 
+    private void AnalyseFrameData()
+    {
+        var continuations = AutomaticContinuations;
+        Moves = ComboConfigs
+            .Select(c => MoveInfo.Analyze(c, _animations, n => continuations.GetValueOrDefault(n), GetAttackDamage))
+            .ToList();
+
+        var idle = _animations[GetIdleAnimation()];
+        var halfSize = new Vector2((float)Math.Ceiling(idle.FrameSize.X / 2f), (float)Math.Floor(idle.FrameSize.Y / 2f));
+        var idleBoxes = idle.FrameConfigs.Values.SelectMany(c => c).ToList();
+
+        var hurtBoxes = idleBoxes.OfType<HurtBoxConfig>().ToList();
+        HurtExtent = hurtBoxes.Count == 0
+            ? (0f, 0f)
+            : (hurtBoxes.Min(b => b.Rectangle.Left) - halfSize.X, hurtBoxes.Max(b => b.Rectangle.Right) - halfSize.X);
+
+        var collisionBoxes = idleBoxes.OfType<CollisionBoxConfig>().ToList();
+        FootOffset = collisionBoxes.Count == 0
+            ? idle.FrameSize.Y / 2f
+            : collisionBoxes.Max(b => b.Rectangle.Bottom) - halfSize.Y;
+    }
+
+    /// <summary>Turns the hero towards <see cref="Face"/>.</summary>
+    public void FaceOpponent()
+    {
+        _isFacingLeft = Face.Position.X < Position.X;
+    }
+
     public void Reset(Vector2 position)
     {
+        CurrentMove = null;
+        MoveElapsed = TimeSpan.Zero;
         Health = MaxHealth;
         _comboQueue.Clear();
         _knockbackVector = null;
@@ -328,7 +428,7 @@ public abstract class Hero : IEntity
         {
             var vector = moveEffect.Vector * new Vector2(_isFacingLeft ? -1 : 1, 1);
             vector.Normalize();
-            Velocity += vector * moveEffect.Speed * 0.7f;
+            Velocity += vector * moveEffect.Speed * 0.7f; // keep in sync with MoveInfo.MoveSpeedScale
             lockOrientation = true;
         }
 
@@ -354,6 +454,8 @@ public abstract class Hero : IEntity
         }
 
         _animations[CurrentAnimation].AnimatedSprite.Update(gameTime);
+        _animationElapsed += gameTime.ElapsedGameTime;
+        MoveElapsed += gameTime.ElapsedGameTime;
     }
 
     public void Draw(SpriteBatch spriteBatch)
@@ -373,9 +475,13 @@ public abstract class Hero : IEntity
 
     private void Apply(List<ControlPad.ButtonPosition> result)
     {
-        if (ComboConfigs.FirstOrDefault(c => ToUInt128(c.Buttons) == ToUInt128(result)) is { } comboConfig)
+        var key = ToUInt128(result);
+        if (Moves.FirstOrDefault(m => ToUInt128(m.Buttons) == key) is { } move)
         {
-            CurrentAnimation = comboConfig.AnimationName;
+            CurrentAnimation = move.Name;
+            CurrentMove = move;
+            MoveElapsed = TimeSpan.Zero;
+            MoveCount++;
         }
     }
 

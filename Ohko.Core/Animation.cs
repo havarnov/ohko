@@ -13,6 +13,13 @@ public class Animation
     public required string? AutomaticContinuation { get; init; }
     public required Hero Hero { get; init; }
 
+    /// <summary>The Aseprite frames of this animation, in order, with how long each is shown.</summary>
+    public required IReadOnlyList<(int FrameIndex, TimeSpan Duration)> Frames { get; init; }
+
+    public required Point FrameSize { get; init; }
+
+    public TimeSpan Duration => Frames.Aggregate(TimeSpan.Zero, (sum, f) => sum + f.Duration);
+
     public List<FrameConfig> CurrentFrame =>
         FrameConfigs.TryGetValue(AnimatedSprite.CurrentFrame.FrameIndex, out var frames)
             ? frames

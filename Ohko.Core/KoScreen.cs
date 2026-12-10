@@ -26,6 +26,10 @@ public class KoScreen(Hero player, Hero opponent)
     private TimeSpan _phaseTime = TimeSpan.Zero;
     private bool _pressSeen;
     private bool _mouseWasPressed;
+    private bool _keyWasPressed;
+
+    /// <summary>Keys that also "tap to play again" on desktop: Enter, Space, or the pad's center key.</summary>
+    private static readonly Keys[] RestartKeys = [Keys.Enter, Keys.Space, Keys.NumPad5, Keys.S];
 
     public MatchPhase Phase { get; private set; } = MatchPhase.Fighting;
 
@@ -56,6 +60,7 @@ public class KoScreen(Hero player, Hero opponent)
         if (Phase == MatchPhase.Fighting)
         {
             _mouseWasPressed = Mouse.GetState().LeftButton == ButtonState.Pressed;
+            _keyWasPressed = IsRestartKeyDown();
             return;
         }
 
@@ -79,6 +84,9 @@ public class KoScreen(Hero player, Hero opponent)
         var touchReleased = touches.Any(t => t.State == TouchLocationState.Released);
         var mouseReleased = _mouseWasPressed && !mousePressed;
         _mouseWasPressed = mousePressed;
+        var keyPressed = IsRestartKeyDown();
+        var keyReleased = _keyWasPressed && !keyPressed;
+        _keyWasPressed = keyPressed;
 
         if (Phase != MatchPhase.Finished)
         {
@@ -87,14 +95,20 @@ public class KoScreen(Hero player, Hero opponent)
 
         // Only react to a press that started on the finish screen, so a swipe that was
         // in progress when the KO landed doesn't skip it.
-        if ((mousePressed && !mouseReleased) || touchPressed)
+        if ((mousePressed && !mouseReleased) || touchPressed || keyPressed)
         {
             _pressSeen = true;
         }
-        else if (_pressSeen && (mouseReleased || touchReleased))
+        else if (_pressSeen && (mouseReleased || touchReleased || keyReleased))
         {
             RestartRequested = true;
         }
+    }
+
+    private static bool IsRestartKeyDown()
+    {
+        var keyboard = Keyboard.GetState();
+        return RestartKeys.Any(keyboard.IsKeyDown);
     }
 
     public void Draw(SpriteBatch spriteBatch, Texture2D pixel, Viewport viewport)

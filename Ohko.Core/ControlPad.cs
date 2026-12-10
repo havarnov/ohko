@@ -34,7 +34,44 @@ public class ControlPad(Hero hero)
     bool started = false;
     private List<ButtonPosition> combo = new(10);
 
-    public void Update(Point gameBounds)
+    /// <summary>
+    /// Keyboard layout of the 3x3 pad: the numpad as it sits on the keyboard (7-8-9 is the top row),
+    /// plus Q-W-E / A-S-D / Z-X-C for keyboards without one.
+    /// </summary>
+    private static readonly Dictionary<Keys, ButtonPosition> KeyMap = new()
+    {
+        [Keys.NumPad7] = ButtonPosition.TopLeft,
+        [Keys.NumPad8] = ButtonPosition.TopCenter,
+        [Keys.NumPad9] = ButtonPosition.TopRight,
+        [Keys.NumPad4] = ButtonPosition.MiddleLeft,
+        [Keys.NumPad5] = ButtonPosition.Center,
+        [Keys.NumPad6] = ButtonPosition.MiddleRight,
+        [Keys.NumPad1] = ButtonPosition.BottomLeft,
+        [Keys.NumPad2] = ButtonPosition.BottomCenter,
+        [Keys.NumPad3] = ButtonPosition.BottomRight,
+
+        [Keys.Q] = ButtonPosition.TopLeft,
+        [Keys.W] = ButtonPosition.TopCenter,
+        [Keys.E] = ButtonPosition.TopRight,
+        [Keys.A] = ButtonPosition.MiddleLeft,
+        [Keys.S] = ButtonPosition.Center,
+        [Keys.D] = ButtonPosition.MiddleRight,
+        [Keys.Z] = ButtonPosition.BottomLeft,
+        [Keys.X] = ButtonPosition.BottomCenter,
+        [Keys.C] = ButtonPosition.BottomRight,
+    };
+
+    /// <summary>
+    /// A keyboard combo is sent once no mapped key has been held for this long, so rolling
+    /// through keys (5, 4, 5, 6, 9) doesn't end the combo in the gap between two presses.
+    /// </summary>
+    private static readonly TimeSpan KeyComboGrace = TimeSpan.FromMilliseconds(120);
+
+    private readonly HashSet<Keys> _heldKeys = [];
+    private readonly List<ButtonPosition> _keyCombo = new(10);
+    private TimeSpan _sinceKeysReleased;
+
+    public void Update(Point gameBounds, GameTime gameTime)
     {
         if (_gameBounds != gameBounds)
         {
@@ -96,6 +133,8 @@ public class ControlPad(Hero hero)
             }
         }
 
+        UpdateKeyboard(gameTime);
+
         var mouseState = Mouse.GetState();
 
         if (leftButtonPressed && mouseState.LeftButton == ButtonState.Released)
@@ -135,11 +174,89 @@ public class ControlPad(Hero hero)
         leftButtonPressed = mouseState.LeftButton == ButtonState.Pressed;
     }
 
+    private void UpdateKeyboard(GameTime gameTime)
+    {
+        var keyboard = Keyboard.GetState();
+        var anyHeld = false;
+
+        foreach (var (key, position) in KeyMap)
+        {
+            if (keyboard.IsKeyDown(key))
+            {
+                anyHeld = true;
+                if (_heldKeys.Add(key))
+                {
+                    OnKeyPressed(position);
+                }
+            }
+            else
+            {
+                _heldKeys.Remove(key);
+            }
+        }
+
+        if (_keyCombo.Count == 0)
+        {
+            return;
+        }
+
+        if (anyHeld)
+        {
+            _sinceKeysReleased = TimeSpan.Zero;
+            return;
+        }
+
+        _sinceKeysReleased += gameTime.ElapsedGameTime;
+        if (_sinceKeysReleased >= KeyComboGrace)
+        {
+            hero.AddCombo(_keyCombo.ToList());
+            _keyCombo.Clear();
+            if (!started)
+            {
+                DisableButtons();
+            }
+        }
+    }
+
+    private void OnKeyPressed(ButtonPosition position)
+    {
+        // Same rule as touch: a combo starts in the center.
+        if (_keyCombo.Count == 0 ? position != ButtonPosition.Center : _keyCombo[^1] == position)
+        {
+            return;
+        }
+
+        _keyCombo.Add(position);
+        _sinceKeysReleased = TimeSpan.Zero;
+        if (_buttons[(int)position - 1] is { } button)
+        {
+            button.IsEnabled = true;
+        }
+    }
+
+    private void DisableButtons()
+    {
+        foreach (var button in _buttons)
+        {
+            if (button is not null)
+            {
+                button.IsEnabled = false;
+            }
+        }
+    }
+
     /// <summary>Drops any combo in progress, e.g. when the round ends mid-swipe.</summary>
     public void Reset()
     {
         started = false;
         combo.Clear();
+        _keyCombo.Clear();
+
+        // Keys still held from before the reset shouldn't start a new combo.
+        var keyboard = Keyboard.GetState();
+        _heldKeys.Clear();
+        _heldKeys.UnionWith(KeyMap.Keys.Where(keyboard.IsKeyDown));
+
         leftButtonPressed = Mouse.GetState().LeftButton == ButtonState.Pressed;
         foreach (var button in _buttons)
         {
