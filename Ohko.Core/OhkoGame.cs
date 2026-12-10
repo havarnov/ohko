@@ -33,6 +33,25 @@ public class OhkoGame : Game
     /// <summary>Center-to-center distance between the fighters at the start of a round.</summary>
     private const float SpawnDistance = 32f;
 
+    /// <summary>
+    /// Set by the platform: the bottom safe-area inset as a fraction of the screen height
+    /// (e.g. the iPhone home indicator area). Read every update, since it's only known once
+    /// the window is laid out. Null or 0 on platforms without one.
+    /// </summary>
+    public Func<float>? BottomSafeAreaFraction { get; set; }
+
+    /// <summary>
+    /// Extra space above the safe area, as a fraction of the screen height, applied only when
+    /// there is a safe area. Swipes that end close to the home indicator still trigger Reachability.
+    /// </summary>
+    private const float ExtraBottomMargin = 0.03f;
+
+    /// <summary>Screen width the camera zoom was tuned for (the desktop window).</summary>
+    private const float ReferenceScreenWidth = 500f;
+
+    /// <summary>Camera Y that puts the floor just above the control pad when there's no bottom margin.</summary>
+    private float _cameraBaseY;
+
     public OhkoGame(bool isFullScreen)
     {
         if (isFullScreen)
@@ -92,6 +111,7 @@ public class OhkoGame : Game
                           + new Vector2(
                               _levelManager.Level.Size.X / 2f,
                               _levelManager.Level.Size.Y - (unscaledYOffset / camera.Zoom) - 20);
+        _cameraBaseY = camera.Position.Y;
 
         StartRound();
         _splash.Show();
@@ -154,7 +174,7 @@ public class OhkoGame : Game
             // Player input only counts while the round is live.
             if (_koScreen.Phase == KoScreen.MatchPhase.Fighting)
             {
-                _controlPad.Update(_gameBounds, gameTime);
+                _controlPad.Update(_gameBounds, gameTime, BottomMarginPixels());
             }
 
             _entityManager.Update(gameTime);
@@ -167,19 +187,35 @@ public class OhkoGame : Game
         base.Update(gameTime);
     }
 
+    private int BottomMarginPixels()
+    {
+        var fraction = BottomSafeAreaFraction?.Invoke() ?? 0f;
+        if (fraction <= 0f)
+        {
+            return 0;
+        }
+
+        return (int)Math.Ceiling((fraction + ExtraBottomMargin) * _gameBounds.Y);
+    }
+
     public void UpdateCamera(GameTime gameTime)
     {
         // --- POSITION ---
+        // The control pad is moved up by the bottom margin (iOS home indicator), so move the
+        // arena up on screen by the same number of pixels to keep the floor just above the pad.
         float targetX = (_hero.Position.X + _opponent.Position.X) / 2f;
         camera.Position = new Vector2(
             MathHelper.Lerp(camera.Position.X, targetX, 0.1f),
-            camera.Position.Y
+            _cameraBaseY + BottomMarginPixels() / camera.Zoom
         );
 
         // --- ZOOM ---
+        // Tuned for the 500 px wide desktop window; scaled by screen width so other screens
+        // (e.g. a ~1080 px wide phone) frame the fight the same way.
+        var screenScale = GraphicsDevice.Viewport.Width / ReferenceScreenWidth;
         var distance = Math.Abs(_hero.Position.X - _opponent.Position.X);
         var targetZoom = 200 / distance;
-        targetZoom = MathHelper.Clamp(targetZoom, 2.5f, 5);
+        targetZoom = MathHelper.Clamp(targetZoom, 2.5f, 5) * screenScale;
         camera.Zoom = MathHelper.Lerp(camera.Zoom, targetZoom, 0.1f);
 
         camera.Update();

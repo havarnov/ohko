@@ -16,6 +16,7 @@ public class ControlPad(Hero hero)
     private Texture2D _texture = null!;
     private readonly Button[] _buttons = new Button[9];
     private Point? _gameBounds = null;
+    private int _bottomMargin;
     private TextureRegion region = null!;
     bool leftButtonPressed = false;
 
@@ -71,12 +72,17 @@ public class ControlPad(Hero hero)
     private readonly List<ButtonPosition> _keyCombo = new(10);
     private TimeSpan _sinceKeysReleased;
 
-    public void Update(Point gameBounds, GameTime gameTime)
+    /// <param name="bottomMargin">
+    /// Pixels to keep free at the bottom of the screen. On iOS this keeps the pad clear of the
+    /// home indicator, where swiping down triggers Reachability (which apps can't disable).
+    /// The pad keeps its size (40% of the screen) and moves up by this much.
+    /// </param>
+    public void Update(Point gameBounds, GameTime gameTime, int bottomMargin = 0)
     {
-        if (_gameBounds != gameBounds)
+        if (_gameBounds != gameBounds || _bottomMargin != bottomMargin)
         {
             var height = gameBounds.Y * 0.4;
-            var offset = gameBounds.Y - height;
+            var offset = gameBounds.Y - height - bottomMargin;
             var width = gameBounds.X;
             var idx = 0;
             for (var i = 0; i < 3; i++)
@@ -93,6 +99,7 @@ public class ControlPad(Hero hero)
                 }
             }
             _gameBounds = gameBounds;
+            _bottomMargin = bottomMargin;
         }
 
         var state = TouchPanel.GetState();

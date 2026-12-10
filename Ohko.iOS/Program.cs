@@ -54,6 +54,16 @@ public class GameViewController : UIViewController
 
         // Start your MonoGame game
         _game = new OhkoGame(isFullScreen: true);
+
+        // MonoGame already defers system gestures on all edges in full screen, but Reachability
+        // (swipe down on the bottom edge) can't be disabled by apps. Tell the game how much of the
+        // bottom is taken by the home indicator area so it can keep the control pad clear of it.
+        var gameWindow = (UIWindow)_game.Services.GetService(typeof(UIWindow));
+        _game.BottomSafeAreaFraction = () =>
+            gameWindow.Bounds.Height > 0
+                ? (float)(gameWindow.SafeAreaInsets.Bottom / gameWindow.Bounds.Height)
+                : 0f;
+
         _game.Run();
     }
 
