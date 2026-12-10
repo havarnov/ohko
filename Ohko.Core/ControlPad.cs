@@ -119,7 +119,7 @@ public class ControlPad(Hero hero)
             else if (touchLocation.State == TouchLocationState.Pressed)
             {
                 var button = _buttons.FirstOrDefault(b => b.Contains(touchLocation.Position.ToPoint()));
-                if (button is not null && object.ReferenceEquals(button, _buttons[4]))
+                if (button is not null)
                 {
                     started = true;
                     button.IsEnabled = true;
@@ -158,7 +158,7 @@ public class ControlPad(Hero hero)
         else if (!leftButtonPressed && mouseState.LeftButton == ButtonState.Pressed)
         {
             var button = _buttons.FirstOrDefault(b => b.Contains(new  Point(mouseState.Position.X, mouseState.Position.Y)));
-            if (button is not null && object.ReferenceEquals(button, _buttons[4]))
+            if (button is not null)
             {
                 started = true;
                 button.IsEnabled = true;
@@ -227,8 +227,8 @@ public class ControlPad(Hero hero)
 
     private void OnKeyPressed(ButtonPosition position)
     {
-        // Same rule as touch: a combo starts in the center.
-        if (_keyCombo.Count == 0 ? position != ButtonPosition.Center : _keyCombo[^1] == position)
+        // A combo can start on any key; holding/rolling onto the same key again doesn't repeat it.
+        if (_keyCombo.Count > 0 && _keyCombo[^1] == position)
         {
             return;
         }

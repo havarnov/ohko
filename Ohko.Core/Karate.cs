@@ -54,7 +54,6 @@ public class Karate(World world) : Hero(world)
         new()
         {
             Buttons = [
-                ControlPad.ButtonPosition.Center,
                 ControlPad.ButtonPosition.MiddleLeft,
                 ControlPad.ButtonPosition.Center,
                 ControlPad.ButtonPosition.MiddleRight,
